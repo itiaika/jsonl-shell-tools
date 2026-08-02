@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# jsonl-count: count records in a newline-delimited JSON file.
+
+set -o pipefail
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=../lib/jsonl.sh
+. "$script_dir/../lib/jsonl.sh"
+
+usage() {
+    cat <<'EOF'
+usage: jsonl-count [-f FILE] [-k KEY] [--blank] [-h]
+
+Count records in a JSONL stream.
+
+options:
+  -f, --file FILE  input path, - for stdin (default: -)
+  -k, --key KEY    count only records containing this quoted key
+      --blank      include empty lines in the total
+  -h, --help       print this message
+
+exit codes:
+  0  count printed
+  64 usage error or unreadable input
+EOF
+}
+
+file=-
+key=
+include_blank=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -f|--file)
+            [ "$#" -ge 2 ] || { jsonl_usage_error "missing value for $1"; exit 64; }
+            file=$2
+            shift 2
+            ;;
+        -k|--key)
+            [ "$#" -ge 2 ] || { jsonl_usage_error "missing value for $1"; exit 64; }
+            key=$2
+            shift 2
+            ;;
+        --blank)
+            include_blank=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            jsonl_usage_error "unknown argument: $1"
+            exit 64
+            ;;
+    esac
+done
+
+if [ "$file" != "-" ]; then
+    jsonl_require_readable "$file" || exit 64
+fi
+
+jsonl_count_records "$file" "$key" "$include_blank"
