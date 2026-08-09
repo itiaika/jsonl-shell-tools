@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# jsonl-head: print the first records of a JSONL stream.
+
+set -o pipefail
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=../lib/jsonl.sh
+. "$script_dir/../lib/jsonl.sh"
+
+usage() {
+    cat <<'EOF'
+usage: jsonl-head [-n COUNT] [-s START] [-f FILE] [-h]
+
+Print a slice of a JSONL stream without loading it into memory.
+
+options:
+  -n, --lines COUNT  number of records to print (default: 10)
+  -s, --skip START   records to skip first, 1-based (default: 1)
+  -f, --file FILE    input path, - for stdin (default: -)
+  -h, --help         print this message
+
+exit codes:
+  0  records printed
+  64 usage error, bad number, or unreadable input
+EOF
+}
+
+file=-
+count=10
+start=1
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -n|--lines)
+            [ "$#" -ge 2 ] || { jsonl_usage_error "missing value for $1"; exit 64; }
+            count=$2
+            shift 2
+            ;;
+        -s|--skip)
+            [ "$#" -ge 2 ] || { jsonl_usage_error "missing value for $1"; exit 64; }
+            start=$2
+            shift 2
+            ;;
+        -f|--file)
+            [ "$#" -ge 2 ] || { jsonl_usage_error "missing value for $1"; exit 64; }
+            file=$2
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            jsonl_usage_error "unknown argument: $1"
+            exit 64
+            ;;
+    esac
+done
+
+if ! jsonl_is_uint "$count"; then
+    jsonl_usage_error "lines must be a non-negative integer: $count"
+    exit 64
+fi
+if ! jsonl_is_uint "$start" || [ "$start" -lt 1 ]; then
+    jsonl_usage_error "skip must be a positive integer: $start"
+    exit 64
+fi
+if [ "$file" != "-" ]; then
+    jsonl_require_readable "$file" || exit 64
+fi
+
+jsonl_slice_records "$file" "$start" "$count"
